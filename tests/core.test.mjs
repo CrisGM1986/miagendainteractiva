@@ -1,0 +1,11 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {seed,ordered,priority,plan,nextClass,dueDate,add,days} from '../dist/core.js';
+const today='2026-11-26';const task=(id,subject,due,created=1)=>({id,subject,due,created,assigned:today});
+test('vencidas y hoy preceden a mañana; dificultad dentro del grupo',()=>{let s=seed(today);let a=task('a','ing',today),b=task('b','mat',today),c=task('c','bio',add(today,1));assert.deepEqual(ordered([c,a,b],s,today).map(t=>t.id),['b','a','c'])});
+test('fecha explícita posterior no se adelanta por clase mañana',()=>{let s=seed(today);assert.equal(priority(task('a','mat',add(today,4)),s,today),2);assert.equal(priority(task('b','mat',add(today,1)),s,today),1)});
+test('empates por fecha y antigüedad',()=>{let s=seed(today);let a=task('a','mat',add(today,4),5),b=task('b','mat',add(today,3),9),c=task('c','mat',add(today,3),2);assert.deepEqual(ordered([a,b,c],s,today).map(t=>t.id),['c','b','a'])});
+test('siguiente clase, fin de semana y sin horario',()=>{assert.equal(nextClass('mat','2026-11-27',{1:['mat']}),'2026-11-30');assert.equal(nextClass('mat',today,{}),null);let s=seed(today);assert.equal(dueDate(task('a','mat',''),s),'2026-11-27')});
+test('dificultad inicial configurable',()=>{let s=seed(today);s.ranks.ing=6;s.ranks.mat=1;assert.equal(ordered([task('m','mat',today),task('i','ing',today)],s,today)[0].id,'i')});
+test('10 páginas en 5 días, sin estudiar el día del examen',()=>{let e={start:today,date:add(today,5),first:32,pages:10,review:false};let p=plan(e);assert.equal(p.length,5);assert.ok(p.every(x=>x.pages===2));assert.equal(p[4].to,41);assert.equal(p[4].date,add(today,4))});
+test('reparto exacto con resto y repaso',()=>{let p=plan({start:today,date:add(today,5),first:1,pages:11,review:true});assert.deepEqual(p.map(x=>x.pages),[3,3,3,2,0]);assert.equal(p[4].review,true)});
+test('un día disponible y pocas páginas',()=>{assert.equal(plan({start:today,date:add(today,1),first:1,pages:10,review:true})[0].pages,10);let p=plan({start:today,date:add(today,5),first:1,pages:2});assert.equal(p.reduce((s,x)=>s+x.pages,0),2)});
+test('cambio de mes, año y horario de verano',()=>{assert.equal(add('2026-12-31',1),'2027-01-01');assert.equal(days('2026-03-28','2026-03-30'),2)});
