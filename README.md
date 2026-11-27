@@ -25,7 +25,7 @@ Con Node.js instalado, abre esta carpeta y ejecuta `npm start`. Abre http://127.
 
 La instalación real en Safari/iPhone y Android, los iconos PNG específicos y el funcionamiento sin conexión requieren validación de dispositivo antes de distribuir. El icono vectorial es provisional. La transición anima una hoja con perspectiva 3D y sombra central; en móvil usa desplazamiento lateral y admite un gesto horizontal. Respeta la preferencia de movimiento reducido. No es una simulación física de papel. No se ha empaquetado una aplicación Play Store.
 
-OCR manuscrito, sincronización y push se indican como no disponibles: no se solicitan permisos de cámara ni notificaciones, no se envían fotos y no hay respuestas simuladas.
+Reconocimiento inicial: captura local de foto como referencia, dictado del navegador cuando está disponible, transcripción editable, diccionario de códigos/correcciones y preparación de tareas antes de guardarlas. También ofrece escritura con el dedo y reconoce trazos solo en navegadores que implementen la API experimental. La foto no se procesa con OCR manuscrito en esta versión: la web actual no ofrece una API interoperable para leer escritura de una imagen en Safari iOS y Chrome Android. No se sube la foto. Una integración nativa basada en ML Kit sería necesaria para reconocimiento manuscrito real de fotos en ambas plataformas. Dictado requiere la API del navegador y puede depender de conexión/permisos.
 
 ## Verificación
 
@@ -38,3 +38,8 @@ Verificación real en el navegador integrado: agenda abierta; tema de papel; con
 Un post-it reúne tareas no completadas cuyo día de trabajo o entrega ha quedado atrás. Cada tarea puede programarse para hoy o para su próxima clase, sin modificar la fecha límite. Si no hay clase en el horario, esa opción se desactiva. La prioridad automática se conserva; una entrega vencida sigue en el grupo urgente aunque se programe su trabajo para más adelante. Las tareas programadas vuelven a aparecer en el aviso si pasa ese día y siguen sin completar. El aviso puede ocultarse hasta el día siguiente.
 
 El sistema de recompensas y paquetes desbloqueables queda como propuesta futura: no está implementado ni simulado.
+
+
+## Reconocimiento de apuntes
+
+En la pestaña Reconocer, la cámara o galería añade una foto de apoyo y el usuario transcribe o dicta una línea por tarea. El diccionario asigna códigos personales (M, BG, etc.) a materias; antes de guardar, cada borrador permite elegir asignatura y corregir título. Los diccionarios viven en localStorage. La API de escritura digital se detecta en tiempo de ejecución y no se presenta como universal. Para OCR de fotografía manuscrita en iPhone y Android falta añadir el módulo nativo ML Kit (Digital Ink reconoce trazos en pantalla, no fotos; para fotos haría falta Text Recognition o un motor de escritura manuscrita apropiado) y empaquetado Capacitor.
