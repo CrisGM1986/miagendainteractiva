@@ -3,7 +3,7 @@ let enhance=()=>{};
 import {subjects,dayKey,date,add,days,nextClass,dueDate,priority,ordered,plan,seed} from './core.js';
 const KEY='mi-agenda-v1',app=document.querySelector('#app'),dialog=document.querySelector('#dialog');let today=dayKey(),selected=today,view='days',section='agenda',state,storageError=false,scheduleEditing=false;
 try{const raw=localStorage.getItem(KEY);state=raw?JSON.parse(raw):seed(today);if(state.version!==1||!Array.isArray(state.tasks)||!Array.isArray(state.exams)||!state.schedule||!state.ranks)throw Error('datos')}catch{state=seed(today);storageError=true}
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const subj=id=>subjects.find(s=>s.id===id)||{name:'Otra asignatura',color:'#ccc'};const fmt=(s,opts={day:'numeric',month:'short'})=>date(s).toLocaleDateString('es-ES',opts);const uid=()=>crypto.randomUUID();
+const catalog=()=>state.subjectCatalog||subjects;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const subj=id=>catalog().find(s=>s.id===id)||{name:'Otra asignatura',color:'#ccc'};const fmt=(s,opts={day:'numeric',month:'short'})=>date(s).toLocaleDateString('es-ES',opts);const uid=()=>crypto.randomUUID();
 function toast(s){document.querySelector('#notice').textContent=s;setTimeout(()=>document.querySelector('#notice').textContent='',4500)}
 function save(){try{if(storageError)throw Error();localStorage.setItem(KEY,JSON.stringify(state));return true}catch{toast('No se ha podido guardar. Exporta una copia desde Ajustes antes de cerrar.');return false}}
 function tag(demo){return demo?'<small class="example">Ejemplo</small>':''}
