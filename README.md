@@ -4,7 +4,7 @@ Aplicación estática sin dependencias de ejecución. Las referencias visuales s
 
 ## Abrir y desarrollar
 
-Con Node.js instalado, abre esta carpeta y ejecuta `npm start`. Abre http://127.0.0.1:4173. Para las comprobaciones de lógica: `npm test`. El directorio publicable es `dist`. Usa un servidor HTTP; no abras index.html directamente porque usa módulos.
+Para abrir la agenda directamente en el navegador, haz doble clic en `dist/index.html`; la página detecta `file://` y carga un paquete clásico local. Para probarla por HTTP/HTTPS, las funciones del navegador y la PWA, ejecuta `npm start` y abre http://127.0.0.1:4173. Tras cambiar los módulos de `dist`, regenera el paquete de apertura directa con `node scripts/build-file-bundle.mjs`. El directorio publicable es `dist`.
 
 ## Funciones
 
