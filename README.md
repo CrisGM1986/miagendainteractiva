@@ -43,3 +43,14 @@ El sistema de recompensas y paquetes desbloqueables queda como propuesta futura:
 ## Reconocimiento de apuntes
 
 En la pestaña Reconocer, la cámara o galería añade una foto de apoyo y el usuario transcribe o dicta una línea por tarea. El diccionario asigna códigos personales (M, BG, etc.) a materias; antes de guardar, cada borrador permite elegir asignatura y corregir título. Los diccionarios viven en localStorage. La API de escritura digital se detecta en tiempo de ejecución y no se presenta como universal. Para OCR de fotografía manuscrita en iPhone y Android falta añadir el módulo nativo ML Kit (Digital Ink reconoce trazos en pantalla, no fotos; para fotos haría falta Text Recognition o un motor de escritura manuscrita apropiado) y empaquetado Capacitor.
+# Inicio y navegación — actualización local de diciembre de 2026
+
+La aplicación abre en **Inicio**, con las tres primeras tareas pendientes según la prioridad existente, las sesiones de estudio de hoy, los tres próximos exámenes y el horario de hoy en su orden configurado. Las tareas y autoevaluaciones comparten los datos con el cuaderno. Los accesos a un examen abren su plan desplegado.
+
+En escritorio, la navegación lateral se puede plegar. En móvil, la barra inferior ofrece Inicio, Mi agenda, Pendientes y Más; este último abre Exámenes, Horario, Personalizar y Reconocer. El cuaderno conserva sus vistas, anillas y stickers. Personalizar → Apariencia → Al abrir la aplicación permite elegir Inicio o Mi agenda; la preferencia se guarda en la misma copia local y se incluye en la exportación JSON.
+
+Se regeneró `dist/local-bundle.js` para la apertura directa de `dist/index.html` y se añadió `home.css` a la caché del service worker. No se generó ni actualizó ningún ZIP y estos cambios no se publicaron.
+
+Validación: 23 pruebas automáticas aprobadas, incluidas cinco nuevas de flujos de Inicio, persistencia, autoevaluación compartida, acceso a exámenes y orden del horario. Las nuevas pruebas usan un DOM mínimo aislado y no validan maquetación. La revisión visual de la versión nueva quedó pendiente: el navegador mostró una versión antigua en el puerto habitual, no pudo conectar con el puerto de revisión y bloqueó el protocolo `file:`. No se han verificado estos cambios en dispositivos físicos.
+#   m i a g e n d a i n t e r a c t i v a  
+ 
