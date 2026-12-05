@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+<rect width="720" height="420" rx="18" fill="#faf7ef"/><text x="32" y="46" font-family="Georgia,serif" font-size="26" fill="#3c4847">La célula animal</text>
+<path d="M75 132 C112 73 250 65 321 111 S390 213 357 288 S221 384 127 345 S30 216 75 132Z" fill="#cde7de" stroke="#317966" stroke-width="9"/>
+<ellipse cx="187" cy="213" rx="60" ry="48" transform="rotate(-16 187 213)" fill="#bba7cc" stroke="#715680" stroke-width="5"/><circle cx="185" cy="210" r="16" fill="#79598c"/>
+<g fill="#e7ad79" stroke="#975f39" stroke-width="4"><path d="M271 259q30-26 48-5t-20 33q-44 12-28-28Z"/><path d="M102 142q20-25 43-11t-10 30q-41 20-33-19Z"/></g><g stroke="#975f39" fill="none" stroke-width="3"><path d="m275 274 6-14 7 11 8-15 5 10 8-9M108 148l6-12 6 10 7-12 6 6"/></g>
+<g fill="none" stroke="#525e60" stroke-width="2"><path d="M329 117 399 104H451M219 207 391 216H451M306 272 395 326H451"/></g>
+<g font-family="system-ui,sans-serif" font-size="24" fill="#283e3a"><text x="468" y="111">Membrana celular</text><text x="468" y="224">Núcleo</text><text x="468" y="336">Mitocondria</text></g></svg>
