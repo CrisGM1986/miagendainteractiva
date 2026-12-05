@@ -323,12 +323,15 @@ function validBooks(books){
  const validDate=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayKey(date(value))===value;
  return books===undefined || Array.isArray(books)&&books.every(book=>
   book && typeof book.id==='string' && /^[\w-]+$/.test(book.id) && typeof book.title==='string' &&
-  typeof book.author==='string' && Number.isSafeInteger(book.pages)&&book.pages>0&&book.pages<=100000 &&
-  validDate(book.start)&&validDate(book.deadline)&&book.start<=book.deadline &&
+  typeof book.author==='string' && validBookCover(book.cover) && (book.rating===undefined||Number.isInteger(book.rating)&&book.rating>=0&&book.rating<=5) &&
+  (book.review===undefined||typeof book.review==='string'&&book.review.length<=500) &&
+  (book.wish===true ? Array.isArray(book.log)&&book.log.length===0&&book.pages===undefined : Number.isSafeInteger(book.pages)&&book.pages>0&&book.pages<=100000 &&
+  validDate(book.start)&&(book.deadline===null||validDate(book.deadline)&&book.start<=book.deadline) &&
   Array.isArray(book.log)&&book.log.every((entry,i)=>entry&&validDate(entry.day)&&Number.isInteger(entry.page)&&entry.page>0&&entry.page<=book.pages&&
-    (!i||entry.day>=book.log[i-1].day&&entry.page>=book.log[i-1].page)));
+    (!i||entry.day>=book.log[i-1].day&&entry.page>=book.log[i-1].page))));
 }
 function readingRange(book,day){
+ if(book.wish||!book.deadline)return null;
  const start=[book.start,today].sort().at(-1);
  if(day<start||day>book.deadline)return null;
  const previous=book.log.filter(entry=>entry.day<start).at(-1)?.page||0;
@@ -345,43 +348,136 @@ function readingLines(day){
  });
  return lines.length?'<div class="section-label">LECTURA</div>'+lines.join(''):'';
 }
+var readingShelf;
+function shelfButton(id,label,count,current){
+ return `<button type="button" data-reading-shelf="${id}" aria-pressed="${id===current}" aria-controls="shelf-${id}"><span>${label}</span><b>${count}</b></button>`;
+}
+document.addEventListener('click',event=>{
+ const tab=event.target.closest('button')?.dataset.readingShelf;
+ if(!tab)return;
+ readingShelf=tab;
+ for(const panel of document.querySelectorAll('[data-shelf-panel]'))panel.hidden=panel.dataset.shelfPanel!==tab;
+ for(const button of document.querySelectorAll('[data-reading-shelf]'))button.setAttribute('aria-pressed',String(button.dataset.readingShelf===tab));
+});
+function validBookCover(cover){
+ return cover===undefined || typeof cover==='string' && cover.length<=180000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(cover);
+}
+function coverInput(){
+ return '<label>Portada (opcional)<input type="file" name="cover" accept="image/png,image/jpeg,image/webp"></label>';
+}
+function coverCard(book){
+ const img=book.cover?`<img class="book-cover" src="${esc(book.cover)}" alt="Portada de ${esc(book.title)}">`:'';
+ return `<div class="book-cover-control">${img}<label class="cover-picker">${book.cover?'Cambiar portada':'Adjuntar portada'}<input type="file" data-cover-book="${book.id}" accept="image/png,image/jpeg,image/webp"></label></div>`;
+}
+async function resizeCover(file){
+ if(file.size>24*1024*1024)throw Error('La imagen es demasiado grande. Prueba con una captura de menos de 24 MB.');
+ const url=URL.createObjectURL(file);
+ try{
+  const image=new Image();image.src=url;await image.decode();
+  const scale=Math.min(1,480/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const cover=canvas.toDataURL('image/jpeg',.76);
+  if(!validBookCover(cover))throw Error();
+  return cover;
+ }catch{throw Error('No se pudo leer la portada. Prueba con una captura PNG o JPEG.')}
+ finally{URL.revokeObjectURL(url)}
+}
+document.addEventListener('change',async event=>{
+ const input=event.target;
+ if(!input.dataset.coverBook||!input.files?.length)return;
+ input.disabled=true;
+ try{
+  const cover=await resizeCover(input.files[0]);
+  if(!input.isConnected)return;
+  const book=state.books?.find(item=>item.id===input.dataset.coverBook);
+  if(!book)return;
+  const previous=book.cover;book.cover=cover;
+  if(!save()){book.cover=previous;return}
+  input.closest('.book-cover-control').outerHTML=coverCard(book);
+  toast('Portada guardada');
+ }catch(error){toast(error.message)}
+ finally{input.disabled=false;input.value=''}
+});
+function bookDeadlineFields(deadline=add(today,7)){
+ const free=deadline===null;
+ return `<label class="book-no-deadline"><input type="checkbox" name="noDeadline" ${free?'checked':''}>Sin plazo</label>
+ <label>Leer hasta el día (incluido)<input type="date" name="deadline" min="${today}" value="${deadline||add(today,7)}" required ${free?'disabled':''}></label>`;
+}
+document.addEventListener('change',event=>{
+ if(event.target.name==='noDeadline')event.target.form.elements.deadline.disabled=event.target.checked;
+});
 function reading(){
  const books=state.books||[];
- const active=books.filter(book=>book.log.at(-1)?.page!==book.pages);
- const finished=books.filter(book=>book.log.at(-1)?.page===book.pages);
- return `<section class="content-paper reading-page"><h1>Lecturas</h1><details><summary>Añadir libro</summary><form id="new-book">
+ const wishes=books.filter(book=>book.wish);
+ const active=books.filter(book=>!book.wish&&book.log.at(-1)?.page!==book.pages);
+ const finished=books.filter(book=>!book.wish&&book.log.at(-1)?.page===book.pages);
+ const current=readingShelf||'active';
+ const panel=id=>`id="shelf-${id}" data-shelf-panel="${id}" ${id===current?'':'hidden'}`;
+ return `<section class="content-paper reading-page"><div class="library-heading"><span class="library-mark" aria-hidden="true">▤</span><h1>Mis lecturas</h1></div>
+ <nav class="library-shelves" aria-label="Estantes de mi biblioteca">${shelfButton('active','Leyendo',active.length,current)}${shelfButton('wishes','Quiero leer',wishes.length,current)}${shelfButton('finished','Leídos',finished.length,current)}<button type="button" data-reading-shelf="stats" aria-controls="shelf-stats" aria-pressed="${current==='stats'}">Estadísticas</button></nav>
+ <section ${panel('active')}><h2>Estoy leyendo</h2><details class="library-add"><summary>＋ Añadir libro</summary><form id="new-book">
  <label>Título<input name="title" required maxlength="180"></label><label>Autor o autora (opcional)<input name="author" maxlength="160"></label>
  <label>Número de páginas<input type="number" min="1" max="100000" required name="pages"></label>
- <label>Leer hasta el día (incluido)<input type="date" name="deadline" min="${today}" value="${add(today,7)}" required></label>
- <label><input type="checkbox" name="finished"> Ya lo he leído</label><button class="primary">Guardar libro</button></form></details>
- <h2>Estoy leyendo</h2>${active.map(book=>{
+ ${bookDeadlineFields()}
+ <label><input type="checkbox" name="finished"> Ya lo he leído</label>${coverInput()}<button class="primary">Guardar libro</button></form></details>
+ ${active.map(book=>{
  const page=book.log.at(-1)?.page||0,range=readingRange(book,today);
- return `<article><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><p>${page} de ${book.pages} páginas · Hasta el ${fmt(book.deadline)}</p>
- <strong>${range?'Hoy · págs. '+range.first+'–'+range.last:book.deadline<today?'Plazo terminado. Puedes ampliar la fecha.':'Lectura de hoy completada'}</strong>
+ return `<article class="library-active library-row">${coverCard(book)}<div class="library-info"><div class="library-bookhead"><div class="library-ring" role="img" aria-label="${Math.round(page*100/book.pages)} por ciento leído" style="--read:${page*100/book.pages}%"><b>${Math.round(page*100/book.pages)}%</b></div><div><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><p>${page} de ${book.pages} páginas · ${book.deadline?'Hasta el '+fmt(book.deadline):'Sin plazo'}</p></div></div>
+ <strong>${!book.deadline?'A tu ritmo':range?'Hoy · págs. '+range.first+'–'+range.last:book.deadline<today?'Plazo terminado. Puedes ampliar la fecha.':'Lectura de hoy completada'}</strong>
  <form data-progress-book="${book.id}"><label>Última página leída<input name="page" type="number" required min="${page+1}" max="${book.pages}" value="${range?.last||page+1}"></label><button>Guardar avance</button></form>
- <details><summary>Plan y fecha límite</summary><form data-deadline-book="${book.id}"><label>Fecha límite<input type="date" name="deadline" required min="${today}" value="${book.deadline}"></label><button>Actualizar plazo</button></form>
- ${Array.from({length:Math.max(0,Math.min(days(today,book.deadline)+1,7))},(_,i)=>{const d=add(today,i),r=readingRange(book,d);return r?`<p>${fmt(d)} · págs. ${r.first}–${r.last}</p>`:''}).join('')}</details></article>`;
+ <details><summary>Plan y fecha límite</summary><form data-deadline-book="${book.id}">${bookDeadlineFields(book.deadline)}<button>Actualizar plazo</button></form>
+ ${Array.from({length:book.deadline?Math.max(0,Math.min(days(today,book.deadline)+1,7)):0},(_,i)=>{const d=add(today,i),r=readingRange(book,d);return r?`<p>${fmt(d)} · págs. ${r.first}–${r.last}</p>`:''}).join('')}</details></div></article>`;
  }).join('')||'<p>No tienes lecturas en curso.</p>'}
- <h2>Libros leídos (${finished.length})</h2>${finished.slice().sort((a,b)=>b.log.at(-1).day.localeCompare(a.log.at(-1).day)).map(book=>`<article><h3>${esc(book.title)}</h3>${esc(book.author)} · ${book.pages} páginas · Registrado el ${fmt(book.log.at(-1).day,{day:'numeric',month:'long',year:'numeric'})}</article>`).join('')||'<p>Aquí aparecerán tus libros terminados.</p>'}</section>`;
+ </section><section ${panel('wishes')}><h2>Quiero leer (${wishes.length})</h2><details class="library-add"><summary>＋ Guardar un título</summary><form id="wish-book"><label>Título<input name="title" maxlength="180" required></label><label>Autor o autora (opcional)<input name="author" maxlength="160"></label>${coverInput()}<button>Guardar para después</button></form></details>
+ ${wishes.map(book=>`<article class="library-row">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><details><summary>Empezar a leer</summary><form data-start-book="${book.id}"><label>Páginas<input type="number" min="1" max="100000" required name="pages"></label>${bookDeadlineFields()}<button>Crear plan de lectura</button></form></details></div></article>`).join('')}
+ </section><section ${panel('finished')}><h2>Libros leídos (${finished.length})</h2>${finished.slice().sort((a,b)=>b.log.at(-1).day.localeCompare(a.log.at(-1).day)).map(book=>`<article class="library-row">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3>${esc(book.author)} · ${book.pages} páginas · Registrado el ${fmt(book.log.at(-1).day,{day:'numeric',month:'long',year:'numeric'})}<p class="library-score">${book.rating?'★'.repeat(book.rating)+'☆'.repeat(5-book.rating):'Sin valorar'}</p>${book.review?`<p class="library-review">${esc(book.review)}</p>`:''}<details><summary>${book.rating||book.review?'Editar valoración':'Valorar libro'}</summary><form data-review-book="${book.id}"><fieldset class="book-stars"><legend>Mi valoración</legend>${[1,2,3,4,5].map(n=>`<label title="${n} de 5"><input type="radio" name="rating" value="${n}" aria-label="${n} de 5 estrellas" ${book.rating===n?'checked':''}><span aria-hidden="true">★</span></label>`).join('')}<label class="unrated"><input type="radio" name="rating" value="0" ${!book.rating?'checked':''}>Sin valorar</label></fieldset><label>Mi impresión (opcional)<textarea name="review" rows="2" maxlength="500">${esc(book.review||'')}</textarea></label><button>Guardar valoración</button></form></details></div></article>`).join('')||'<p>Aquí aparecerán tus libros terminados.</p>'}</section><section ${panel('stats')}>${readingStatistics(active,wishes,finished)}</section></section>`;
 }
-document.addEventListener('submit',event=>{
+document.addEventListener('submit',async event=>{
  const form=event.target;
- if(form.id!=='new-book'&&!form.dataset.progressBook&&!form.dataset.deadlineBook)return;
+ if(!['new-book','wish-book'].includes(form.id)&&!['progressBook','deadlineBook','startBook','reviewBook'].some(key=>form.dataset[key]))return;
  event.preventDefault();
- const data=new FormData(form),previous=state.books||[],books=structuredClone(previous);
- if(form.id==='new-book'){
+ const data=new FormData(form);
+ let cover;
+ if(data.get('cover')?.size){
+  if(form.dataset.saving)return;
+  form.dataset.saving='1';
+  try{cover=await resizeCover(data.get('cover'));if(!form.isConnected)return}
+  catch(error){toast(error.message);return}
+  finally{delete form.dataset.saving}
+ }
+ const previous=state.books||[],books=structuredClone(previous);
+ if(form.id==='wish-book'){
+  const title=data.get('title').trim();
+  if(!title){toast('Escribe el título del libro');return}
+  books.push({id:uid(),title,author:data.get('author').trim(),wish:true,log:[]});
+ }else if(form.id==='new-book'){
   const title=data.get('title').trim(),pages=Number(data.get('pages'));
   if(!title){toast('Escribe el título del libro');return}
-  books.push({id:uid(),title,author:data.get('author').trim(),pages,start:today,deadline:data.get('deadline'),log:data.has('finished')?[{day:today,page:pages}]:[]});
+  books.push({id:uid(),title,author:data.get('author').trim(),pages,start:today,deadline:data.has('noDeadline')?null:data.get('deadline'),log:data.has('finished')?[{day:today,page:pages}]:[]});
  }else{
-  const book=books.find(item=>item.id===(form.dataset.progressBook||form.dataset.deadlineBook));
+  const book=books.find(item=>item.id===(form.dataset.progressBook||form.dataset.deadlineBook||form.dataset.startBook||form.dataset.reviewBook));
   if(!book)return;
-  if(form.dataset.progressBook)book.log.push({day:today,page:Number(data.get('page'))});
-  else book.deadline=data.get('deadline');
+  if(form.dataset.startBook){
+   if(!book.wish)return;
+   delete book.wish;
+   Object.assign(book,{pages:Number(data.get('pages')),start:today,deadline:data.has('noDeadline')?null:data.get('deadline')});
+  }else if(form.dataset.reviewBook){
+   book.rating=Number(data.get('rating'));
+   book.review=data.get('review').trim();
+  }else if(form.dataset.progressBook)book.log.push({day:today,page:Number(data.get('page'))});
+  else book.deadline=data.has('noDeadline')?null:data.get('deadline');
  }
+ if(cover)books.at(-1).cover=cover;
  if(!validBooks(books)){toast('Revisa las páginas y las fechas');return}
  state.books=books;
  if(!save()){state.books=previous;return}
+ if(form.id==='wish-book')readingShelf='wishes';
+ else if(form.dataset.reviewBook||data.has('finished')||books.some(b=>b.id===form.dataset.progressBook && b.log.at(-1)?.page===b.pages))readingShelf='finished';
+ else readingShelf='active';
  render();
 });
 function overview(){
@@ -402,6 +498,43 @@ document.addEventListener('click',event=>{
  const direction=event.target.closest('button')?.dataset.overStep;
  if(direction){selected=add(selected,Number(direction)*(matchMedia('(max-width:650px)').matches?1:2));render()}
 });
+
+function readingStatistics(active,wishes,finished){
+ const total=active.length+wishes.length+finished.length;
+ if(!total)return '<h2>Estadísticas de lectura</h2><p>Añade tu primer libro a cualquiera de los tres estantes para ver aquí tus estadísticas.</p>';
+ const rated=finished.filter(book=>book.rating>0);
+ const mean=rated.length?(rated.reduce((sum,book)=>sum+book.rating,0)/rated.length).toLocaleString('es-ES',{maximumFractionDigits:1}):'—';
+ const pages=[...active,...finished].reduce((sum,book)=>sum+(book.log.at(-1)?.page||0),0);
+ const authors=new Map();
+ for(const book of finished){
+  const name=book.author.trim().replace(/\s+/g,' ');
+  if(!name)continue;
+  const key=name.toLocaleLowerCase('es');
+  const author=authors.get(key)||{name,count:0};
+  author.count++;authors.set(key,author);
+ }
+ const top=[...authors.values()].sort((a,b)=>b.count-a.count);
+ const topNames=top.filter(author=>author.count===top[0].count).map(author=>esc(author.name)).join(', ');
+ const months=Array.from({length:12},(_,i)=>{
+  const d=date(today);d.setDate(1);d.setMonth(d.getMonth()-11+i);
+  return {key:dayKey(d).slice(0,7),label:d.toLocaleDateString('es-ES',{month:'short'}),count:0};
+ });
+ for(const book of finished){
+  const month=months.find(m=>m.key===book.log.at(-1).day.slice(0,7));
+  if(month)month.count++;
+ }
+ const max=Math.max(1,...months.map(m=>m.count));
+ const shelves=[['Leyendo',active.length,'#79539b'],['Quiero leer',wishes.length,'#60a99c'],['Leídos',finished.length,'#dfaa62']];
+ let end=0;
+ const stops=shelves.map(([,count,color])=>{const start=end;end+=count/total*100;return color+' '+start+'% '+end+'%'}).join(',');
+ const metric=(label,value,detail)=>`<div><dt>${label}</dt><dd>${value}</dd><small>${detail}</small></div>`;
+ return `<h2>Estadísticas de lectura</h2><dl class="reading-metrics">
+ ${metric('Páginas leídas',pages.toLocaleString('es-ES'),'En libros en curso y terminados')}
+ ${metric('Valoración media',mean+(rated.length?' ★':''),rated.length+' libros valorados')}
+ ${metric('Autoría más leída',topNames||'—',top.length?top[0].count+' '+(top[0].count===1?'libro terminado':'libros terminados')+' por autor':'Aún sin autores registrados en Leídos')}</dl>
+ <article><h3>Mi biblioteca</h3><div class="shelf-distribution"><div class="shelf-donut" style="background:conic-gradient(${stops})"><b>${total}<small>${total===1?'libro':'libros'}</small></b></div><ul>${shelves.map(([label,count,color])=>`<li><i style="background:${color}"></i>${label} <strong>${count}</strong></li>`).join('')}</ul></div></article>
+ <article><h3>Libros terminados por mes</h3><p>${months[0].key} — ${months.at(-1).key} · Según la fecha de registro en Leídos.</p><ol class="reading-months">${months.map(m=>`<li aria-label="${m.key}: ${m.count} libros"><span>${m.count}</span><i style="height:${Math.max(2,m.count/max*64)}px"></i><small>${m.label}</small></li>`).join('')}</ol></article>`;
+}
 
 
 })(window);
