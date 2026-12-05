@@ -55,15 +55,27 @@ function home(){
  const scheduled=enabled?(state.schedule[day]||[]):[],order=state.dayOrder?.[day]||scheduled;
  const school=[...order.filter(id=>scheduled.includes(id)),...scheduled.filter(id=>!order.includes(id))];
  return `<section class="home-page" aria-labelledby="home-title"><div class="home-heading"><div><span class="eyebrow">${fmt(today,{weekday:'long',day:'numeric',month:'long'})}</span><h1 id="home-title">Tu día, de un vistazo</h1><p>Un espacio para organizarte antes de abrir el cuaderno.</p></div><button class="primary" data-open-today>Abrir la agenda de hoy</button></div>
- ${readingLines(today)}<div class="home-grid"><section class="home-card home-priorities"><div class="home-card-heading"><h2>Por dónde empezar</h2><span class="home-symbol" aria-hidden="true">✓</span></div><p class="home-caption">Tus primeras tareas según la prioridad automática.</p>${tasks.length?tasks.map(t=>task(t,true)).join(''):'<p class="home-empty">No tienes deberes pendientes.</p>'}<button class="text-button" data-section="pending">Ver todos los pendientes</button></section>
+ ${currentReadingCards()}<div class="home-grid"><section class="home-card home-priorities"><div class="home-card-heading"><h2>Por dónde empezar</h2><span class="home-symbol" aria-hidden="true">✓</span></div><p class="home-caption">Tus primeras tareas según la prioridad automática.</p>${tasks.length?tasks.map(t=>task(t,true)).join(''):'<p class="home-empty">No tienes deberes pendientes.</p>'}<button class="text-button" data-section="pending">Ver todos los pendientes</button></section>
  <section class="home-card home-study"><div class="home-card-heading"><h2>Estudiar hoy</h2><span class="home-symbol" aria-hidden="true">▤</span></div>${sessions.length?sessions.map(({e,p})=>`<article class="home-session"><button class="home-detail" data-exam="${e.id}"><b>${esc(subj(e.subject).name)} ${tag(e.demo)}</b><span>${esc(e.title)}</span><small>${p.review?'Repaso general':p.pages?'Páginas '+studyLabel(p):'Repaso libre'}</small></button><button data-recall-exam="${e.id}">Tapa y recuerda</button><div class="micro-checks">${['Leído','Esquema','Me lo sé'].map((label,i)=>`<label><input type="checkbox" aria-label="${label} · ${esc(e.title)}" data-check="${e.id}|${p.key||p.date}|${i}" ${e.checks?.[p.key||p.date]?.[i]?'checked':''}>${label}</label>`).join('')}</div></article>`).join(''):'<p class="home-empty">No hay sesiones previstas para hoy.</p>'}<button class="text-button" data-section="exams">Ver planes de estudio</button></section>
  <section class="home-card"><div class="home-card-heading"><h2>Próximos exámenes</h2><span class="home-symbol" aria-hidden="true">✦</span></div>${upcoming.length?upcoming.map(e=>`<button class="home-exam" data-exam="${e.id}"><span><b>${esc(subj(e.subject).name)} ${tag(e.demo)}</b><span>${esc(e.title)}</span><small>${fmt(e.date,{day:'numeric',month:'long'})}</small></span><strong>${days(today,e.date)===0?'Hoy':days(today,e.date)===1?'Mañana':days(today,e.date)+' días'}</strong></button>`).join(''):'<p class="home-empty">No hay exámenes próximos.</p>'}<button class="text-button" data-section="exams">Ver todos los exámenes</button></section>
  <section class="home-card"><div class="home-card-heading"><h2>Horario de hoy</h2><span class="home-symbol" aria-hidden="true">▦</span></div>${state.scheduleExample?'<p class="home-caption">Horario de ejemplo · personalízalo con tus clases.</p>':''}${school.length?`<ol class="home-schedule">${school.map(id=>`<li><span style="--subject:${subj(id).color}">${esc(subj(id).name)}</span></li>`).join('')}</ol>`:'<p class="home-empty">No hay clases configuradas para hoy.</p>'}<button class="text-button" data-section="schedule">Ver horario completo</button></section></div></section>`;
 }
+function navIcon(id){
+ const paths={
+ home:'M3 11 12 3l9 8 M5 10v11h5v-7h4v7h5V10',
+ agenda:'M5 3h15v18H5z M3 7h4 M3 12h4 M3 17h4 M10 8h7 M10 12h5',
+ pending:'M4 5h16v15H4z M7 12l3 3 6-7',
+ exams:'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h3',
+ reading:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ schedule:'M3 6h18v15H3z M7 3v5 M17 3v5 M3 11h18 M8 15h2 M14 15h2',
+ settings:'M3 6h6m4 0h8 M3 12h12m4 0h2 M3 18h3m4 0h11 M9 4v4 M15 10v4 M7 16v4',
+ menu:'M3 6h18 M3 12h18 M3 18h18'};
+ return `<svg class="nav-glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
+}
 function navigation(){
  const links=[['home','⌂','Inicio'],['agenda','▤','Mi agenda'],['pending','✓','Pendientes'],['exams','✦','Exámenes'],['reading','▥','Lecturas'],['schedule','▦','Horario'],['settings','◌','Personalizar']];
- const button=([id,icon,label])=>`<button data-section="${id}" title="${label}" aria-label="${label}" aria-current="${section===id?'page':'false'}"><span aria-hidden="true">${icon}</span><span class="nav-label">${label}</span></button>`;
- return `<aside class="app-sidebar"><button class="nav-toggle" data-toggle-nav aria-label="${navCollapsed?'Ampliar':'Plegar'} barra lateral" aria-expanded="${!navCollapsed}" aria-controls="desktop-navigation">☰<span class="nav-label">Secciones</span></button><nav id="desktop-navigation" aria-label="Secciones">${links.map(button).join('')}</nav><p class="nav-footnote">Tu espacio de cada día</p></aside><nav class="mobile-nav" aria-label="Navegación móvil">${links.slice(0,3).map(button).join('')}<button data-more aria-haspopup="dialog" aria-current="${['home','agenda','pending'].includes(section)?'false':'page'}" aria-label="Más secciones"><span aria-hidden="true">☰</span><span>Más</span></button></nav>`;
+ const button=([id,icon,label])=>`<button data-section="${id}" title="${label}" aria-label="${label}" aria-current="${section===id?'page':'false'}"><span aria-hidden="true">${navIcon(id)}</span><span class="nav-label">${label}</span></button>`;
+ return `<aside class="app-sidebar"><button class="nav-toggle" data-toggle-nav aria-label="${navCollapsed?'Ampliar':'Plegar'} barra lateral" aria-expanded="${!navCollapsed}" aria-controls="desktop-navigation">${navIcon('menu')}<span class="nav-label">Secciones</span></button><nav id="desktop-navigation" aria-label="Secciones">${links.map(button).join('')}</nav><p class="nav-footnote">Tu espacio de cada día</p></aside><nav class="mobile-nav" aria-label="Navegación móvil">${links.slice(0,3).map(button).join('')}<button data-more aria-haspopup="dialog" aria-current="${['home','agenda','pending'].includes(section)?'false':'page'}" aria-label="Más secciones"><span aria-hidden="true">${navIcon('menu')}</span><span>Más</span></button></nav>`;
 }
 function options(value){return catalog().map(s=>`<option value="${s.id}" ${value===s.id?'selected':''}>${s.name}</option>`).join('')}
 function openForm(type,id='',due=''){let t=(type==='task'?state.tasks:state.exams).find(t=>t.id===id);dialog.innerHTML=`<form id="editor" data-type="${type}" data-id="${id}"><div class="section-top"><h2>${t?'Editar': 'Añadir'} ${type==='task'?'deberes':'examen'}</h2><button type="button" data-close aria-label="Cerrar">✕</button></div><label>Asignatura<select name="subject">${options(t?.subject)}</select></label><label>${type==='task'?'¿Qué hay que hacer?':'Contenido del examen'}<input name="title" required maxlength="180" value="${esc(t?.title||'')}" placeholder="${type==='task'?'Página 48 · ejercicios 3 y 4':'La célula · tema 2'}"></label>${type==='task'?`<label>Fecha en que se mandan<input type="date" name="assigned" required value="${t?.assigned||today}"></label><label>Fecha límite explícita (opcional)<input type="date" name="due" value="${t?.due||due}"></label><label>Duración estimada en minutos<input type="number" name="duration" min="1" max="600" value="${t?.duration||30}"></label><p>Sin fecha explícita: siguiente clase tras la fecha en que se mandan. Si no hay esa asignatura en el horario, quedará sin fecha en pendientes.</p>`:`<label>Fecha del examen<input type="date" name="date" required value="${t?.date||due||add(today,5)}"></label><label>Inicio del estudio<input type="date" name="start" required value="${t?.start||(due&&due<today?due:today)}"></label><div class="form-row"><label>Primera página<input name="first" type="number" min="1" max="9999" required value="${t?.first||1}"></label><label>Última página<input name="last" type="number" min="1" max="9999" required value="${t?.last??((t?.first||1)+(t?.pages||10)-1)}"></label></div><label class="check-label"><input name="review" type="checkbox" ${t?.review?'checked':''}> Reservar el último día para repasar</label><p>Ambas páginas se incluyen y el reparto termina en la última página. Al cambiar el contenido o las fechas se reinicia la autoevaluación del plan.</p>`}<div class="actions"><button class="primary" type="submit">Guardar</button>${t?'<button type="button" data-delete="'+type+'|'+id+'">Eliminar</button>':''}<button type="button" data-close>Cancelar</button></div></form>`;dialog.showModal()}
@@ -176,6 +188,37 @@ function bookDeadlineFields(deadline=add(today,7)){
 document.addEventListener('change',event=>{
  if(event.target.name==='noDeadline')event.target.form.elements.deadline.disabled=event.target.checked;
 });
+function currentReadingCards(){
+ const active=(state.books||[]).filter(book=>!book.wish&&book.log.at(-1)?.page!==book.pages);
+ if(!active.length)return '';
+ return '<section class="current-reading"><h2>Estoy leyendo</h2><div>'+active.map(book=>{
+  const page=book.log.at(-1)?.page||0,range=readingRange(book,today);
+  return `<button data-current-book="${book.id}">${book.cover?'<img alt="" src="'+esc(book.cover)+'">':''}<span><b>${esc(book.title)}</b><small>${page} de ${book.pages} páginas</small><small>${range?'Hoy · págs. '+range.first+'–'+range.last:book.deadline?'Hasta el '+fmt(book.deadline):'Sin plazo'}</small></span></button>`;
+ }).join('')+'</div></section>';
+}
+function bookGrid(books){
+ return '<div class="book-grid">'+books.map(book=>{
+  const cover=book.cover?`<img src="${esc(book.cover)}" alt="">`:`<span class="cover-fallback">${esc(book.title)}</span>`;
+  return `<button data-book-detail="${book.id}" title="${esc(book.title)}" aria-label="Ver ficha de ${esc(book.title)}">${cover}<small>${book.pages?book.pages+' páginas':'Páginas sin indicar'}</small></button>`;
+ }).join('')+'</div>';
+}
+document.addEventListener('click',event=>{
+ const d=event.target.closest('button')?.dataset;
+ if(!d)return;
+ if(d.currentBook){section='reading';readingShelf='active';state.libraryView='list';save();render();document.getElementById('book-'+d.currentBook)?.focus();return}
+ if(d.rankedBook){readingShelf='finished';state.libraryView='list';save();render();document.getElementById('book-'+d.rankedBook)?.focus();return}
+ if(d.libraryView||d.bookDetail){
+  state.libraryView=d.bookDetail?'list':d.libraryView;save();render();
+  if(d.bookDetail)document.getElementById('book-'+d.bookDetail)?.focus();
+ }
+ if(d.finishBook){
+  const book=state.books.find(b=>b.id===d.finishBook);
+  if(!book||book.wish||book.log.at(-1)?.page===book.pages)return;
+  book.log.push({day:today,page:book.pages});
+  if(!save()){book.log.pop();return}
+  readingShelf='finished';render();document.getElementById('book-'+book.id)?.focus();toast('Libro guardado en Leídos');
+ }
+});
 function reading(){
  const books=state.books||[];
  const wishes=books.filter(book=>book.wish);
@@ -183,24 +226,24 @@ function reading(){
  const finished=books.filter(book=>!book.wish&&book.log.at(-1)?.page===book.pages);
  const current=readingShelf||'active';
  const panel=id=>`id="shelf-${id}" data-shelf-panel="${id}" ${id===current?'':'hidden'}`;
- return `<section class="content-paper reading-page"><div class="library-heading"><span class="library-mark" aria-hidden="true">▤</span><h1>Mis lecturas</h1></div>
+ return `<section class="content-paper reading-page" data-display="${state.libraryView==='grid'?'grid':'list'}"><div class="library-heading"><span class="library-mark" aria-hidden="true">▤</span><h1>Mis lecturas</h1></div>
  <nav class="library-shelves" aria-label="Estantes de mi biblioteca">${shelfButton('active','Leyendo',active.length,current)}${shelfButton('wishes','Quiero leer',wishes.length,current)}${shelfButton('finished','Leídos',finished.length,current)}<button type="button" data-reading-shelf="stats" aria-controls="shelf-stats" aria-pressed="${current==='stats'}">Estadísticas</button></nav>
- <section ${panel('active')}><h2>Estoy leyendo</h2><details class="library-add"><summary>＋ Añadir libro</summary><form id="new-book">
+ <div class="library-views" aria-label="Vista de libros"><button data-library-view="grid" aria-pressed="${state.libraryView==='grid'}">Cuadrícula</button><button data-library-view="list" aria-pressed="${state.libraryView!=='grid'}">Lista detallada</button></div><section ${panel('active')}><h2>Estoy leyendo</h2><details class="library-add"><summary>＋ Añadir libro</summary><form id="new-book">
  <label>Título<input name="title" required maxlength="180"></label><label>Autor o autora (opcional)<input name="author" maxlength="160"></label>
  <label>Número de páginas<input type="number" min="1" max="100000" required name="pages"></label>
  ${bookDeadlineFields()}
  <label><input type="checkbox" name="finished"> Ya lo he leído</label>${coverInput()}<button class="primary">Guardar libro</button></form></details>
- ${active.map(book=>{
+ ${bookGrid(active)}${active.map(book=>{
  const page=book.log.at(-1)?.page||0,range=readingRange(book,today);
- return `<article class="library-active library-row">${coverCard(book)}<div class="library-info"><div class="library-bookhead"><div class="library-ring" role="img" aria-label="${Math.round(page*100/book.pages)} por ciento leído" style="--read:${page*100/book.pages}%"><b>${Math.round(page*100/book.pages)}%</b></div><div><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><p>${page} de ${book.pages} páginas · ${book.deadline?'Hasta el '+fmt(book.deadline):'Sin plazo'}</p></div></div>
+ return `<article class="library-active library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><div class="library-bookhead"><div class="library-ring" role="img" aria-label="${Math.round(page*100/book.pages)} por ciento leído" style="--read:${page*100/book.pages}%"><b>${Math.round(page*100/book.pages)}%</b></div><div><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><p>${page} de ${book.pages} páginas · ${book.deadline?'Hasta el '+fmt(book.deadline):'Sin plazo'}</p></div></div>
  <strong>${!book.deadline?'A tu ritmo':range?'Hoy · págs. '+range.first+'–'+range.last:book.deadline<today?'Plazo terminado. Puedes ampliar la fecha.':'Lectura de hoy completada'}</strong>
  <form data-progress-book="${book.id}"><label>Última página leída<input name="page" type="number" required min="${page+1}" max="${book.pages}" value="${range?.last||page+1}"></label><button>Guardar avance</button></form>
- <details><summary>Plan y fecha límite</summary><form data-deadline-book="${book.id}">${bookDeadlineFields(book.deadline)}<button>Actualizar plazo</button></form>
+ <button data-finish-book="${book.id}">Marcar como leído</button><details><summary>Plan y fecha límite</summary><form data-deadline-book="${book.id}">${bookDeadlineFields(book.deadline)}<button>Actualizar plazo</button></form>
  ${Array.from({length:book.deadline?Math.max(0,Math.min(days(today,book.deadline)+1,7)):0},(_,i)=>{const d=add(today,i),r=readingRange(book,d);return r?`<p>${fmt(d)} · págs. ${r.first}–${r.last}</p>`:''}).join('')}</details></div></article>`;
  }).join('')||'<p>No tienes lecturas en curso.</p>'}
  </section><section ${panel('wishes')}><h2>Quiero leer (${wishes.length})</h2><details class="library-add"><summary>＋ Guardar un título</summary><form id="wish-book"><label>Título<input name="title" maxlength="180" required></label><label>Autor o autora (opcional)<input name="author" maxlength="160"></label>${coverInput()}<button>Guardar para después</button></form></details>
- ${wishes.map(book=>`<article class="library-row">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><details><summary>Empezar a leer</summary><form data-start-book="${book.id}"><label>Páginas<input type="number" min="1" max="100000" required name="pages"></label>${bookDeadlineFields()}<button>Crear plan de lectura</button></form></details></div></article>`).join('')}
- </section><section ${panel('finished')}><h2>Libros leídos (${finished.length})</h2>${finished.slice().sort((a,b)=>b.log.at(-1).day.localeCompare(a.log.at(-1).day)).map(book=>`<article class="library-row">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3>${esc(book.author)} · ${book.pages} páginas · Registrado el ${fmt(book.log.at(-1).day,{day:'numeric',month:'long',year:'numeric'})}<p class="library-score">${book.rating?'★'.repeat(book.rating)+'☆'.repeat(5-book.rating):'Sin valorar'}</p>${book.review?`<p class="library-review">${esc(book.review)}</p>`:''}<details><summary>${book.rating||book.review?'Editar valoración':'Valorar libro'}</summary><form data-review-book="${book.id}"><fieldset class="book-stars"><legend>Mi valoración</legend>${[1,2,3,4,5].map(n=>`<label title="${n} de 5"><input type="radio" name="rating" value="${n}" aria-label="${n} de 5 estrellas" ${book.rating===n?'checked':''}><span aria-hidden="true">★</span></label>`).join('')}<label class="unrated"><input type="radio" name="rating" value="0" ${!book.rating?'checked':''}>Sin valorar</label></fieldset><label>Mi impresión (opcional)<textarea name="review" rows="2" maxlength="500">${esc(book.review||'')}</textarea></label><button>Guardar valoración</button></form></details></div></article>`).join('')||'<p>Aquí aparecerán tus libros terminados.</p>'}</section><section ${panel('stats')}>${readingStatistics(active,wishes,finished)}</section></section>`;
+ ${bookGrid(wishes)}${wishes.map(book=>`<article class="library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><details><summary>Empezar a leer</summary><form data-start-book="${book.id}"><label>Páginas<input type="number" min="1" max="100000" required name="pages"></label>${bookDeadlineFields()}<button>Crear plan de lectura</button></form></details></div></article>`).join('')}
+ </section><section ${panel('finished')}><h2>Libros leídos (${finished.length})</h2>${bookGrid(finished)}${finished.slice().sort((a,b)=>b.log.at(-1).day.localeCompare(a.log.at(-1).day)).map(book=>`<article class="library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3>${esc(book.author)} · ${book.pages} páginas · Registrado el ${fmt(book.log.at(-1).day,{day:'numeric',month:'long',year:'numeric'})}<p class="library-score">${book.rating?'★'.repeat(book.rating)+'☆'.repeat(5-book.rating):'Sin valorar'}</p>${book.review?`<p class="library-review">${esc(book.review)}</p>`:''}<details><summary>${book.rating||book.review?'Editar valoración':'Valorar libro'}</summary><form data-review-book="${book.id}"><fieldset class="book-stars"><legend>Mi valoración</legend>${[1,2,3,4,5].map(n=>`<label title="${n} de 5"><input type="radio" name="rating" value="${n}" aria-label="${n} de 5 estrellas" ${book.rating===n?'checked':''}><span aria-hidden="true">★</span></label>`).join('')}<label class="unrated"><input type="radio" name="rating" value="0" ${!book.rating?'checked':''}>Sin valorar</label></fieldset><label>Mi impresión (opcional)<textarea name="review" rows="2" maxlength="500">${esc(book.review||'')}</textarea></label><button>Guardar valoración</button></form></details></div></article>`).join('')||'<p>Aquí aparecerán tus libros terminados.</p>'}</section><section ${panel('stats')}>${readingStatistics(active,wishes,finished)}</section></section>`;
 }
 document.addEventListener('submit',async event=>{
  const form=event.target;
@@ -298,6 +341,7 @@ function readingStatistics(active,wishes,finished){
  ${metric('Páginas leídas',pages.toLocaleString('es-ES'),'En libros en curso y terminados')}
  ${metric('Valoración media',mean+(rated.length?' ★':''),rated.length+' libros valorados')}
  ${metric('Autoría más leída',topNames||'—',top.length?top[0].count+' '+(top[0].count===1?'libro terminado':'libros terminados')+' por autor':'Aún sin autores registrados en Leídos')}</dl>
+ <article><h3>Mis libros mejor valorados</h3>${rated.length?'<ol class="reading-ranking">'+[...rated].sort((a,b)=>b.rating-a.rating||a.title.localeCompare(b.title,'es')).map(book=>`<li><button data-ranked-book="${book.id}">${esc(book.title)}</button><span aria-label="${book.rating} de 5 estrellas">${'★'.repeat(book.rating)}</span></li>`).join('')+'</ol>':'<p>Valora un libro en Leídos para verlo aquí.</p>'}</article>
  <article><h3>Mi biblioteca</h3><div class="shelf-distribution"><div class="shelf-donut" style="background:conic-gradient(${stops})"><b>${total}<small>${total===1?'libro':'libros'}</small></b></div><ul>${shelves.map(([label,count,color])=>`<li><i style="background:${color}"></i>${label} <strong>${count}</strong></li>`).join('')}</ul></div></article>
  <article><h3>Libros terminados por mes</h3><p>${months[0].key} — ${months.at(-1).key} · Según la fecha de registro en Leídos.</p><ol class="reading-months">${months.map(m=>`<li aria-label="${m.key}: ${m.count} libros"><span>${m.count}</span><i style="height:${Math.max(2,m.count/max*64)}px"></i><small>${m.label}</small></li>`).join('')}</ol></article>`;
 }
