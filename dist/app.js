@@ -16,14 +16,14 @@ function studyLabel(p){const ranges=p.ranges|| (p.pages?[{from:p.from,to:p.to}]:
 function sessionComplete(e,p){const marks=e.checks?.[p.key||p.date]||[];return marks.length>=3&&marks.slice(0,3).every(Boolean)}
 function recoveryPrompt(e){const proposal=recoveryProposal(e,today);if(!proposal.missedPages.length)return '';const label=proposal.missedPages.length===1?'página pendiente':'páginas pendientes';if(proposal.status==='no-days')return `<aside class="recovery-alert"><b>Quedan ${proposal.remainingPages} ${proposal.remainingPages===1?'página':'páginas'} sin planificar.</b><span>No quedan días antes del examen para recolocarlas. Si todavía no se ha celebrado, edita la fecha del examen; si ya lo has estudiado, registra las sesiones en el plan.</span></aside>`;const overlaps=p=>state.exams.filter(other=>other.id!==e.id&&other.date>=today&&studyPlan(other).some(s=>s.date===p.date&&s.pages>0));return `<details class="recovery-proposal"><summary>Reorganizar ${proposal.missedPages.length} ${label} · ver propuesta</summary><p>El plan reserva las páginas ya completadas y distribuye el resto entre hoy y el día anterior al examen. La autoevaluación anterior se conservará en el historial.</p><div class="recovery-sessions">${proposal.sessions.map(p=>{const sameDay=overlaps(p);return `<div><b>${fmt(p.date)}</b><span>${p.review?'Repaso general':p.pages?'Páginas '+studyLabel(p):'Repaso libre'}</span>${sameDay.length?`<small>También hay estudio para ${sameDay.map(x=>esc(x.title)).join(', ')}.</small>`:''}</div>`}).join('')}</div><button type="button" class="primary" data-apply-replan="${e.id}">Aplicar este plan</button></details>`}
 function historyMarkup(e){if(!e.studyHistory?.length)return '';return `<details class="study-history"><summary>Planes anteriores (${e.studyHistory.length}) · progreso conservado</summary>${e.studyHistory.map((h,index)=>`<section><b>Plan ${index+1} · reorganizado el ${fmt(h.date)}</b>${h.sessions.map(p=>{const marks=h.checks?.[p.key||p.date]||[];return `<p>${fmt(p.date)} · ${p.review?'Repaso':p.pages?'Páginas '+studyLabel(p):'Sin páginas'} · ${['Leído','Esquema','Me lo sé'].map((x,i)=>(marks[i]?'✓ ':'○ ')+x).join(' · ')}</p>`}).join('')}</section>`).join('')}</details>`}
-function examStrip(){let exams=state.exams.filter(e=>e.date>=today).sort((a,b)=>a.date.localeCompare(b.date));return `<div class="exam-strip"><span>✦ PRÓXIMOS EXÁMENES</span>${exams.length?exams.map(e=>`<button data-exam="${e.id}">${subj(e.subject).name} <b>${days(today,e.date)===0?'Hoy':days(today,e.date)+' días'}</b></button>`).join(''):'<small>Sin exámenes próximos. Respira y organiza tu semana.</small>'}</div>`}
+function examStrip(){let exams=state.exams.filter(e=>e.date>=today).sort((a,b)=>a.date.localeCompare(b.date)),books=(state.books||[]).filter(b=>b.type==='school'&&!b.wish&&b.deadline&&b.deadline>=today&&days(today,b.deadline)<=7&&b.log.at(-1)?.page!==b.pages);return `<div class="exam-strip"><span>✦ EXÁMENES Y LECTURAS</span>${exams.map(e=>`<button data-exam="${e.id}">${subj(e.subject).name} <b>${days(today,e.date)===0?'Hoy':days(today,e.date)+' días'}</b></button>`).join('')}${books.map(b=>`<button data-current-book="${b.id}">📚 ${esc(b.title)} <b>${days(today,b.deadline)===0?'Hoy':days(today,b.deadline)+' días'}</b></button>`).join('')}${!exams.length&&!books.length?'<small>Sin exámenes ni lecturas con fecha próxima.</small>':''}</div>`}
 function profileButton(name){return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h7m5 0h6M3 12h2m5 0h11M3 18h10m5 0h3"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="7.5" cy="12" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/></svg>${name?`<span>${esc(name)}</span>`:''}`}
 function header(){return `<header><a class="brand" href="#" data-section="home"><span class="brand-icon">▤</span><span>Mi agenda <em>interactiva</em></span></a><div class="header-right"><span class="live-clock" title="Hora local"><span aria-hidden="true">◷</span> <time id="current-clock">--:--</time></span><span class="local">● Solo en este navegador</span><button class="avatar" data-section="settings" aria-label="Personalizar la agenda" title="Personalizar la agenda">${profileButton(state.displayName)}</button></div></header>`}
 function page(d){let tasks=ordered(state.tasks.filter(t=>(t.workDate||dueDate(t,state)||t.assigned)===d),state,today),sessions=state.exams.flatMap(e=>studyPlan(e).filter(p=>p.date===d).map(p=>({e,p})));return `<article class="paper"><div class="page-heading"><div><span class="eyebrow">${fmt(d,{weekday:'long'})}${d===today?' · HOY':''}</span><div class="daynumber">${date(d).getDate()} <span>${fmt(d,{month:'long'})}</span></div></div><span class="doodle">${d===today?'☀':'✧'}</span></div><div class="section-label">MIS DEBERES <button data-add-date="${d}" aria-label="Añadir deberes para ${fmt(d)}">＋</button></div>${tasks.length?tasks.map(t=>task(t)).join(''):'<textarea class="note" data-note="'+d+'" placeholder=""></textarea>'}${readingLines(d)}<div class="section-label">ESTUDIAR HOY</div>${sessions.length?sessions.map(({e,p})=>`<div class="study-note"><b>${subj(e.subject).name}</b><span>${p.review?'Repaso general':p.pages?'Páginas '+studyLabel(p):'Repaso libre'}</span><div class="micro-checks">${['📖 Leído','📝 Esquema','🧠 Me lo sé'].map((label,i)=>`<label><input type="checkbox" data-check="${e.id}|${p.key||p.date}|${i}" ${e.checks?.[p.key||p.date]?.[i]?'checked':''}>${label}</label>`).join('')}</div></div>`).join(''):'<p class="empty">Sin sesiones previstas para este día.</p>'}${state.exams.filter(e=>e.date===d).map(e=>`<button class="study-note" data-exam="${e.id}">✦ Examen: ${esc(e.title)}</button>`).join('')}<label class="section-label" for="note-${d}">PARA NO OLVIDAR</label><textarea id="note-${d}" class="note" data-note="${d}" placeholder="Una idea, algo que llevar a clase…">${esc(state.notes[d]||'')}</textarea><div class="stickers">${(state.stickers[d]||[]).map((s,i)=>`<button data-remove-sticker="${d}|${i}" aria-label="Quitar pegatina ${s}">${s}</button>`).join('')}<button class="add-sticker" data-sticker="${d}">＋ Pegatina</button></div><footer class="page-footer">MI AGENDA INTERACTIVA <span>${fmt(d)}</span></footer></article>`}
 function calendar(){let start=date(selected);if(view==='week')start.setDate(start.getDate()-((start.getDay()+6)%7));else{start.setDate(1);start.setDate(start.getDate()-((start.getDay()+6)%7))}let count=view==='week'?7:42;return `<div class="calendar ${view}">${Array.from({length:count},(_,i)=>{let d=add(dayKey(start),i),tasks=state.tasks.filter(t=>(t.workDate||dueDate(t,state))===d),exams=state.exams.filter(e=>e.date===d);return `<article class="calendar-day ${d===today?'is-today':''} ${date(d).getMonth()!==date(selected).getMonth()?'muted':''}"><button class="date-link" data-day="${d}"><small>${fmt(d,{weekday:'short'})}</small><b>${date(d).getDate()}</b></button>${exams.map(e=>`<button class="calendar-item exam" data-exam="${e.id}">✦ ${subj(e.subject).name}</button>`).join('')}${tasks.map(t=>view==='week'?task(t,true):`<button class="calendar-item ${t.done?'done':''}" data-edit="${t.id}">${t.done?'✓':'•'} ${subj(t.subject).name}</button>`).join('')}${view==='week'?`<button class="text-button" data-add-date="${d}">＋ Deberes</button>`:''}</article>`}).join('')}</div>`}
 function sidebar(){let pending=ordered(state.tasks.filter(t=>!t.done),state,today),monday=add(today,-((date(today).getDay()+6)%7)),weekTasks=state.tasks.filter(t=>(t.workDate||t.due||t.assigned)>=monday),done=weekTasks.filter(t=>t.done).length;return `<aside><div class="side-card"><span class="eyebrow">PASO A PASO</span><h2>Para hoy</h2>${pending.length?`<div class="next-task"><span class="eyebrow">01 · ${reason(pending[0])}</span><h3>${subj(pending[0].subject).name}</h3><p>${esc(pending[0].title)}</p><button class="primary" data-complete-button="${pending[0].id}">✓ Marcar como hecha</button></div>`:'<p>Todo terminado. ¡Buen trabajo!</p>'}<button class="text-button" data-section="pending">Ver pendientes (${pending.length}) →</button></div><div class="side-card progress-card"><span class="eyebrow">CADA PASO CUENTA</span><h2>${done}<small> / ${weekTasks.length} tareas esta semana</small></h2><progress max="${state.tasks.length||1}" value="${done}"></progress><p>Lo que ya has hecho también importa.</p></div><div class="quote">“No hace falta hacerlo todo.<br>Solo dar el siguiente paso.”<span>✿</span></div></aside>`}
 function agenda(){if(view==="overview")return overview();return `<div class="toolbar"><div class="date-nav"><button data-move="-1" aria-label="Página anterior">←</button><h2>${fmt(selected,{month:'long',year:'numeric'}).replace(/\bde\b/gi,'de')}</h2><button data-move="1" aria-label="Página siguiente">→</button><button data-today>Hoy</button></div><div class="segments">${[['overview','Vista completa'],['days','Dos días'],['week','Semana'],['month','Mes']].map(([v,t])=>`<button data-view="${v}" aria-pressed="${view===v}">${t}</button>`).join('')}</div></div><div class="agenda-layout"><div class="book-shell"><div class="book ${view==='days'?'spread':''}" id="book">${view==='days'?page(selected)+page(add(selected,1)):calendar()}${view==='days'?'<div class="rings" aria-hidden="true">'+Array(7).fill('<i></i>').join('')+'</div>':''}</div>${view==='days'?'<button class="page-edge prev" data-move="-1" aria-label="Día anterior">‹</button><button class="page-edge next" data-move="1" aria-label="Día siguiente">›</button>':''}<div class="book-caption"><span></span></div></div>${sidebar()}</div>`}
-function pending(){let tasks=ordered(state.tasks.filter(t=>!t.done),state,today);return `<div class="content-paper"><div class="section-top"><div><h1>Mis pendientes</h1></div></div><p>Primero vencidas y entregas de hoy; después, las asignaturas de mañana. Dentro de cada grupo, dificultad, fecha límite y antigüedad. Una entrega explícita posterior a mañana no se adelanta por tener clase mañana.</p>${[0,1,2].map((g)=>`<h2>${['Para atender hoy','Para la clase de mañana','Próximas entregas'][g]}</h2>${tasks.filter(t=>priority(t,state,today)===g).map(t=>task(t)).join('')||'<p class="empty">Nada pendiente en este grupo.</p>'}`).join('')}<details><summary>Completadas (${state.tasks.filter(t=>t.done).length})</summary>${state.tasks.filter(t=>t.done).map(t=>task(t)).join('')}</details></div>`}
+function pending(){let tasks=ordered(state.tasks.filter(t=>!t.done),state,today),books=(state.books||[]).filter(b=>b.type==='school'&&!b.wish&&b.deadline&&b.deadline>=today&&days(today,b.deadline)<=7&&b.log.at(-1)?.page!==b.pages);return `<div class="content-paper"><div class="section-top"><div><h1>Mis pendientes</h1></div></div><p>Primero vencidas y entregas de hoy; después, las asignaturas de mañana. Dentro de cada grupo, dificultad, fecha límite y antigüedad. Una entrega explícita posterior a mañana no se adelanta por tener clase mañana.</p>${books.length?`<h2>Lecturas de clase próximas</h2>${books.map(b=>`<button class="summary-row" data-current-book="${b.id}">📚 ${esc(b.title)} · hasta el ${fmt(b.deadline)}</button>`).join('')}`:''}${[0,1,2].map((g)=>`<h2>${['Para atender hoy','Para la clase de mañana','Próximas entregas'][g]}</h2>${tasks.filter(t=>priority(t,state,today)===g).map(t=>task(t)).join('')||'<p class="empty">Nada pendiente en este grupo.</p>'}`).join('')}<details><summary>Completadas (${state.tasks.filter(t=>t.done).length})</summary>${state.tasks.filter(t=>t.done).map(t=>task(t)).join('')}</details></div>`}
 function exams(){
  const orderedExams=[...state.exams].sort((a,b)=>b.date.localeCompare(a.date));
  const grades=orderedExams.filter(e=>e.grade!==undefined&&e.grade!==null&&e.grade!==''&&Number.isFinite(Number(e.grade))).map(e=>Number(e.grade));
@@ -102,8 +102,8 @@ function validBooks(books){
  const validDate=value=>typeof value==='string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayKey(date(value))===value;
  return books===undefined || Array.isArray(books)&&books.every(book=>
   book && typeof book.id==='string' && /^[\w-]+$/.test(book.id) && typeof book.title==='string' &&
-  typeof book.author==='string' && validBookCover(book.cover) && (book.rating===undefined||Number.isInteger(book.rating)&&book.rating>=0&&book.rating<=5) &&
-  (book.review===undefined||typeof book.review==='string'&&book.review.length<=500) &&
+  typeof book.author==='string' && validBookCover(book.cover) && (book.type===undefined||['school','free'].includes(book.type)) && (book.readDays===undefined||Array.isArray(book.readDays)&&book.readDays.length>0&&book.readDays.every(d=>Number.isInteger(d)&&d>=0&&d<=6)) && (book.rating===undefined||Number.isInteger(book.rating)&&book.rating>=0&&book.rating<=5) &&
+  (book.review===undefined||typeof book.review==='string'&&book.review.length<=500) && (book.quote===undefined||typeof book.quote==='string'&&book.quote.length<=300) &&
   (book.wish===true ? Array.isArray(book.log)&&book.log.length===0&&book.pages===undefined : Number.isSafeInteger(book.pages)&&book.pages>0&&book.pages<=100000 &&
   validDate(book.start)&&(book.deadline===null||validDate(book.deadline)&&book.start<=book.deadline) &&
   Array.isArray(book.log)&&book.log.every((entry,i)=>entry&&validDate(entry.day)&&Number.isInteger(entry.page)&&entry.page>0&&entry.page<=book.pages&&
@@ -111,19 +111,27 @@ function validBooks(books){
 }
 function readingRange(book,day){
  if(book.wish||!book.deadline)return null;
+ const allowed=book.readDays?.length?book.readDays:[0,1,2,3,4,5,6];
  const start=[book.start,today].sort().at(-1);
- if(day<start||day>book.deadline)return null;
- const previous=book.log.filter(entry=>entry.day<start).at(-1)?.page||0;
- const remaining=book.pages-previous, count=days(start,book.deadline)+1, offset=days(start,day);
+ if(day<start||day>book.deadline||!allowed.includes(date(day).getDay()))return null;
+ const previous=book.log.filter(entry=>entry.day<today).at(-1)?.page||0;
+ const current=book.log.at(-1)?.page||previous;
+ const baseline=day<today?previous:current;
+ const from=day<today?start:today;
+ const eligible=[];
+ for(let d=from;d<=book.deadline;d=add(d,1))if(allowed.includes(date(d).getDay()))eligible.push(d);
+ const offset=eligible.indexOf(day);
+ if(offset<0)return null;
+ const remaining=book.pages-baseline,count=eligible.length;
  const before=n=>Math.floor(remaining/count)*n+Math.min(n,remaining%count);
- const first=Math.max(previous+before(offset)+1,(book.log.at(-1)?.page||0)+1);
- const last=previous+before(offset+1);
+ const first=Math.max(baseline+before(offset)+1,(day>=today?current:0)+1);
+ const last=baseline+before(offset+1);
  return first<=last?{first,last}:null;
 }
 function readingLines(day){
  const lines=(state.books||[]).flatMap(book=>{
   const range=readingRange(book,day);
-  return range?[`<button class="reading-line" data-section="reading">${esc(book.title)} · págs. ${range.first}–${range.last}</button>`]:[];
+  return range?[`<div class="reading-line"><button data-section="reading">${esc(book.title)} · págs. ${range.first}–${range.last}</button>${day>=today?`<button class="reading-done" data-reading-done="${book.id}|${day}|${range.last}">He leído estas páginas</button>`:''}</div>`]:[];
  });
  return lines.length?'<div class="section-label">LECTURA</div>'+lines.join(''):'';
 }
@@ -139,11 +147,17 @@ document.addEventListener('click',event=>{
  for(const button of document.querySelectorAll('[data-reading-shelf]'))button.setAttribute('aria-pressed',String(button.dataset.readingShelf===tab));
 });
 function validBookCover(cover){
- return cover===undefined || typeof cover==='string' && cover.length<=180000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(cover);
+ return cover===undefined || typeof cover==='string' && (cover.length<=180000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(cover) || /^https:\/\/covers\.openlibrary\.org\/b\/id\/\d+-[MS]\.jpg$/.test(cover));
 }
 function coverInput(){
- return '<label>Portada (opcional)<input type="file" name="cover" accept="image/png,image/jpeg,image/webp"></label>';
+ return '<label>Portada (opcional)<input type="file" name="cover" accept="image/png,image/jpeg,image/webp"></label><button type="button" data-cover-search>🔍 Buscar portada y páginas</button><div class="cover-results" aria-live="polite"></div>';
 }
+document.addEventListener('click',async event=>{
+ const search=event.target.closest('[data-cover-search]');
+ if(search){const form=search.form,title=form?.elements.title?.value?.trim(),out=form?.querySelector('.cover-results');if(!title){toast('Escribe primero el título del libro');form?.elements.title?.focus();return}search.disabled=true;out.textContent='Buscando en Open Library…';try{const response=await fetch('https://openlibrary.org/search.json?title='+encodeURIComponent(title)+'&limit=5&fields=title,author_name,number_of_pages_median,cover_i');if(!response.ok)throw Error();const data=await response.json();const results=(data.docs||[]).filter(x=>x.cover_i);out.innerHTML=results.length?results.map(x=>`<button type="button" data-cover-result data-title="${esc(x.title||title)}" data-author="${esc(x.author_name?.[0]||'')}" data-pages="${Number(x.number_of_pages_median)||''}" data-cover="https://covers.openlibrary.org/b/id/${Number(x.cover_i)}-M.jpg">${esc(x.title||title)}${x.author_name?.[0]?' · '+esc(x.author_name[0]):''}${x.number_of_pages_median?' · '+x.number_of_pages_median+' páginas aprox.':''}</button>`).join(''):'No se han encontrado portadas. Puedes completar los datos manualmente.'}catch{out.textContent='No se pudo conectar con Open Library. Puedes completar los datos manualmente.'}finally{search.disabled=false}return}
+ const result=event.target.closest('[data-cover-result]');if(result){const form=result.closest('form');if(!form)return;form.elements.title.value=result.dataset.title;if(form.elements.author)form.elements.author.value=result.dataset.author;if(form.elements.pages&&result.dataset.pages)form.elements.pages.value=result.dataset.pages;form.dataset.remoteCover=result.dataset.cover;form.querySelector('.cover-results').innerHTML='Portada seleccionada. <button type="button" data-clear-cover>Quitar selección</button>';return}
+ if(event.target.closest('[data-clear-cover]')){const form=event.target.closest('form');delete form.dataset.remoteCover;form.querySelector('.cover-results').textContent='';return}
+});
 function coverCard(book){
  const img=book.cover?`<img class="book-cover" src="${esc(book.cover)}" alt="Portada de ${esc(book.title)}">`:'';
  return `<div class="book-cover-control">${img}<label class="cover-picker">${book.cover?'Cambiar portada':'Adjuntar portada'}<input type="file" data-cover-book="${book.id}" accept="image/png,image/jpeg,image/webp"></label></div>`;
@@ -181,10 +195,10 @@ document.addEventListener('change',async event=>{
  }catch(error){toast(error.message)}
  finally{input.disabled=false;input.value=''}
 });
-function bookDeadlineFields(deadline=add(today,7)){
+function bookDeadlineFields(deadline=add(today,7),readDays=[0,1,2,3,4,5,6]){
  const free=deadline===null;
  return `<label class="book-no-deadline"><input type="checkbox" name="noDeadline" ${free?'checked':''}>Sin plazo</label>
- <label>Leer hasta el día (incluido)<input type="date" name="deadline" min="${today}" value="${deadline||add(today,7)}" required ${free?'disabled':''}></label>`;
+ <label>Leer hasta el día (incluido)<input type="date" name="deadline" min="${today}" value="${deadline||add(today,7)}" required ${free?'disabled':''}></label><fieldset class="reading-days"><legend>Días de lectura</legend>${['D','L','M','X','J','V','S'].map((x,i)=>`<label><input type="checkbox" name="readDays" value="${i}" ${readDays.includes(i)?'checked':''}>${x}</label>`).join('')}</fieldset>`;
 }
 document.addEventListener('change',event=>{
  if(event.target.name==='noDeadline')event.target.form.elements.deadline.disabled=event.target.checked;
@@ -197,6 +211,19 @@ function currentReadingCards(){
   return `<button data-current-book="${book.id}">${book.cover?'<img alt="" src="'+esc(book.cover)+'">':''}<span><b>${esc(book.title)}</b><small>${page} de ${book.pages} páginas</small><small>${range?'Hoy · págs. '+range.first+'–'+range.last:book.deadline?'Hasta el '+fmt(book.deadline):'Sin plazo'}</small></span></button>`;
  }).join('')+'</div></section>';
 }
+function recordBookPage(id,page,day=today){
+ const book=state.books?.find(x=>x.id===id);if(!book||book.wish||!Number.isInteger(page)||page<1||page>book.pages||page<=(book.log.at(-1)?.page||0)||day<today){toast('Revisa la página antes de guardar el avance');return false}
+ const old=book.log;book.log=[...old,{day,page}];if(!save()){book.log=old;return false}if(page===book.pages)readingShelf='finished';render();return true;
+}
+document.addEventListener('click',event=>{
+ const done=event.target.closest('[data-reading-done]')?.dataset.readingDone;
+ if(done){const [id,day,page]=done.split('|');if(recordBookPage(id,Number(page),day))toast('Avance guardado');return}
+ const quick=event.target.closest('[data-reading-quick]')?.dataset.readingQuick;
+ if(quick){const [id,amount]=quick.split('|'),book=state.books.find(x=>x.id===id);if(book)recordBookPage(id,Math.min(book.pages,(book.log.at(-1)?.page||0)+Number(amount)));return}
+ const chapter=event.target.closest('[data-reading-chapter]')?.dataset.readingChapter;
+ if(chapter){const book=state.books.find(x=>x.id===chapter);if(!book)return;const page=Number(prompt('¿Hasta qué página llega el capítulo?'));if(Number.isInteger(page))recordBookPage(chapter,page);return}
+ if(event.target.closest('[data-open-add-book]')){const panel=document.querySelector('#add-book-panel');panel.open=true;panel.scrollIntoView({block:'center',behavior:'smooth'});panel.querySelector('[name=title]')?.focus();return}
+});
 function bookGrid(books){
  return '<div class="book-grid">'+books.map(book=>{
   const cover=book.cover?`<img src="${esc(book.cover)}" alt="">`:`<span class="cover-fallback">${esc(book.title)}</span>`;
@@ -215,10 +242,9 @@ document.addEventListener('click',event=>{
  if(d.finishBook){
   const book=state.books.find(b=>b.id===d.finishBook);
   if(!book||book.wish||book.log.at(-1)?.page===book.pages)return;
-  book.log.push({day:today,page:book.pages});
-  if(!save()){book.log.pop();return}
-  readingShelf='finished';render();document.getElementById('book-'+book.id)?.focus();toast('Libro guardado en Leídos');
+  dialog.innerHTML=`<form data-finish-form="${book.id}"><h2>¡Has terminado ${esc(book.title)}!</h2><p>Si te apetece, guarda una valoración o una nota para el trabajo de clase.</p><fieldset class="book-stars"><legend>Valoración opcional</legend>${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" aria-label="${n} de 5 estrellas"><span>★</span></label>`).join('')}</fieldset><label>Frase favorita (opcional)<textarea name="quote" maxlength="300" rows="2"></textarea></label><label>Resumen o impresión (opcional)<textarea name="review" maxlength="500" rows="3"></textarea></label><div class="actions"><button class="primary">Guardar en Leídos</button><button type="button" data-finish-skip="${book.id}">Terminar sin nota</button><button type="button" data-close>Ahora no</button></div></form>`;dialog.showModal();
  }
+ if(d.finishSkip){const book=state.books.find(b=>b.id===d.finishSkip);if(book&&!book.wish&&book.log.at(-1)?.page!==book.pages){book.log=[...book.log,{day:today,page:book.pages}];if(!save())return;readingShelf='finished';render();toast('Libro guardado en Leídos')};dialog.close()}
 });
 function reading(){
  const books=state.books||[];
@@ -229,26 +255,26 @@ function reading(){
  const panel=id=>`id="shelf-${id}" data-shelf-panel="${id}" ${id===current?'':'hidden'}`;
  return `<section class="content-paper reading-page" data-display="${state.libraryView==='grid'?'grid':'list'}"><div class="library-heading"><span class="library-mark" aria-hidden="true">▤</span><h1>Mis lecturas</h1></div>
  <nav class="library-shelves" aria-label="Estantes de mi biblioteca">${shelfButton('active','Leyendo',active.length,current)}${shelfButton('wishes','Quiero leer',wishes.length,current)}${shelfButton('finished','Leídos',finished.length,current)}<button type="button" data-reading-shelf="stats" aria-controls="shelf-stats" aria-pressed="${current==='stats'}">Estadísticas</button></nav>
- <div class="library-views" aria-label="Vista de libros"><button data-library-view="grid" aria-pressed="${state.libraryView==='grid'}">Cuadrícula</button><button data-library-view="list" aria-pressed="${state.libraryView!=='grid'}">Lista detallada</button></div><section ${panel('active')}><h2>Estoy leyendo</h2><details class="library-add"><summary>＋ Añadir libro</summary><form id="new-book">
- <label>Título<input name="title" required maxlength="180"></label><label>Autor o autora (opcional)<input name="author" maxlength="160"></label>
+ <div class="library-views" aria-label="Vista de libros"><button data-library-view="grid" aria-pressed="${state.libraryView==='grid'}">Cuadrícula</button><button data-library-view="list" aria-pressed="${state.libraryView!=='grid'}">Lista detallada</button></div><section ${panel('active')}><div class="reading-title-row"><h2>Estoy leyendo</h2><button class="primary" type="button" data-open-add-book>＋ Añadir libro</button></div><details class="library-add" id="add-book-panel"><summary>Añadir libro</summary><form id="new-book">
+ <label>Título<input name="title" required maxlength="180"></label><label>Autor o autora (opcional)<input name="author" maxlength="160"></label><label>Tipo de lectura<select name="type"><option value="school">📚 Lectura de clase</option><option value="free">✨ Tiempo libre</option></select></label>
  <label>Número de páginas<input type="number" min="1" max="100000" required name="pages"></label>
  ${bookDeadlineFields()}
  <label><input type="checkbox" name="finished"> Ya lo he leído</label>${coverInput()}<button class="primary">Guardar libro</button></form></details>
  ${bookGrid(active)}${active.map(book=>{
  const page=book.log.at(-1)?.page||0,range=readingRange(book,today);
- return `<article class="library-active library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><div class="library-bookhead"><div class="library-ring" role="img" aria-label="${Math.round(page*100/book.pages)} por ciento leído" style="--read:${page*100/book.pages}%"><b>${Math.round(page*100/book.pages)}%</b></div><div><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><p>${page} de ${book.pages} páginas · ${book.deadline?'Hasta el '+fmt(book.deadline):'Sin plazo'}</p></div></div>
+ return `<article class="library-active library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><div class="library-bookhead"><div class="library-ring" role="img" aria-label="${Math.round(page*100/book.pages)} por ciento leído" style="--read:${page*100/book.pages}%"><b>${Math.round(page*100/book.pages)}%</b></div><div><span class="reading-type ${book.type==='school'?'school':'free'}">${book.type==='school'?'📚 Lectura de clase':'✨ Tiempo libre'}</span><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><p>${page} de ${book.pages} páginas · ${book.deadline?'Hasta el '+fmt(book.deadline):'Sin plazo'}</p></div></div>
  <strong>${!book.deadline?'A tu ritmo':range?'Hoy · págs. '+range.first+'–'+range.last:book.deadline<today?'Plazo terminado. Puedes ampliar la fecha.':'Lectura de hoy completada'}</strong>
- <form data-progress-book="${book.id}"><label>Última página leída<input name="page" type="number" required min="${page+1}" max="${book.pages}" value="${range?.last||page+1}"></label><button>Guardar avance</button></form>
- <button data-finish-book="${book.id}">Marcar como leído</button><details><summary>Plan y fecha límite</summary><form data-deadline-book="${book.id}">${bookDeadlineFields(book.deadline)}<button>Actualizar plazo</button></form>
+ <form data-progress-book="${book.id}"><label>Última página leída<input name="page" type="number" required min="${page+1}" max="${book.pages}" value="${range?.last||page+1}"></label><button>Guardar avance</button></form><div class="reading-quick"><button type="button" data-reading-quick="${book.id}|10">＋10 págs</button><button type="button" data-reading-chapter="${book.id}">＋1 capítulo</button>${range?`<button type="button" data-reading-done="${book.id}|${today}|${range.last}">He cumplido el reto de hoy (pág. ${range.last})</button>`:''}</div>
+ <button data-finish-book="${book.id}">Marcar como leído</button><details><summary>Plan y fecha límite</summary><form data-deadline-book="${book.id}">${bookDeadlineFields(book.deadline,book.readDays||[0,1,2,3,4,5,6])}<button>Actualizar plazo</button></form>
  ${Array.from({length:book.deadline?Math.max(0,Math.min(days(today,book.deadline)+1,7)):0},(_,i)=>{const d=add(today,i),r=readingRange(book,d);return r?`<p>${fmt(d)} · págs. ${r.first}–${r.last}</p>`:''}).join('')}</details></div></article>`;
  }).join('')||'<p>No tienes lecturas en curso.</p>'}
  </section><section ${panel('wishes')}><h2>Quiero leer (${wishes.length})</h2><details class="library-add"><summary>＋ Guardar un título</summary><form id="wish-book"><label>Título<input name="title" maxlength="180" required></label><label>Autor o autora (opcional)<input name="author" maxlength="160"></label>${coverInput()}<button>Guardar para después</button></form></details>
- ${bookGrid(wishes)}${wishes.map(book=>`<article class="library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><details><summary>Empezar a leer</summary><form data-start-book="${book.id}"><label>Páginas<input type="number" min="1" max="100000" required name="pages"></label>${bookDeadlineFields()}<button>Crear plan de lectura</button></form></details></div></article>`).join('')}
- </section><section ${panel('finished')}><h2>Libros leídos (${finished.length})</h2>${bookGrid(finished)}${finished.slice().sort((a,b)=>b.log.at(-1).day.localeCompare(a.log.at(-1).day)).map(book=>`<article class="library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3>${esc(book.author)} · ${book.pages} páginas · Registrado el ${fmt(book.log.at(-1).day,{day:'numeric',month:'long',year:'numeric'})}<p class="library-score">${book.rating?'★'.repeat(book.rating)+'☆'.repeat(5-book.rating):'Sin valorar'}</p>${book.review?`<p class="library-review">${esc(book.review)}</p>`:''}<details><summary>${book.rating||book.review?'Editar valoración':'Valorar libro'}</summary><form data-review-book="${book.id}"><fieldset class="book-stars"><legend>Mi valoración</legend>${[1,2,3,4,5].map(n=>`<label title="${n} de 5"><input type="radio" name="rating" value="${n}" aria-label="${n} de 5 estrellas" ${book.rating===n?'checked':''}><span aria-hidden="true">★</span></label>`).join('')}<label class="unrated"><input type="radio" name="rating" value="0" ${!book.rating?'checked':''}>Sin valorar</label></fieldset><label>Mi impresión (opcional)<textarea name="review" rows="2" maxlength="500">${esc(book.review||'')}</textarea></label><button>Guardar valoración</button></form></details></div></article>`).join('')||'<p>Aquí aparecerán tus libros terminados.</p>'}</section><section ${panel('stats')}>${readingStatistics(active,wishes,finished)}</section></section>`;
+ ${bookGrid(wishes)}${wishes.map(book=>`<article class="library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3><span>${esc(book.author)}</span><details><summary>Empezar a leer</summary><form data-start-book="${book.id}"><label>Páginas<input type="number" min="1" max="100000" required name="pages"></label><label>Tipo de lectura<select name="type"><option value="free">✨ Tiempo libre</option><option value="school">📚 Lectura de clase</option></select></label>${bookDeadlineFields()}<button>Crear plan de lectura</button></form></details></div></article>`).join('')}
+ </section><section ${panel('finished')}><h2>Libros leídos (${finished.length})</h2>${bookGrid(finished)}${finished.slice().sort((a,b)=>b.log.at(-1).day.localeCompare(a.log.at(-1).day)).map(book=>`<article class="library-row" tabindex="-1" id="book-${book.id}">${coverCard(book)}<div class="library-info"><h3>${esc(book.title)}</h3>${esc(book.author)} · ${book.pages} páginas · Registrado el ${fmt(book.log.at(-1).day,{day:'numeric',month:'long',year:'numeric'})}<p class="library-score">${book.rating?'★'.repeat(book.rating)+'☆'.repeat(5-book.rating):'Sin valorar'}</p>${book.quote?`<blockquote class="library-quote">“${esc(book.quote)}”</blockquote>`:''}${book.review?`<p class="library-review">${esc(book.review)}</p>`:''}<details><summary>${book.rating||book.review||book.quote?'Editar valoración o nota':'Valorar libro'}</summary><form data-review-book="${book.id}"><fieldset class="book-stars"><legend>Mi valoración</legend>${[1,2,3,4,5].map(n=>`<label title="${n} de 5"><input type="radio" name="rating" value="${n}" aria-label="${n} de 5 estrellas" ${book.rating===n?'checked':''}><span aria-hidden="true">★</span></label>`).join('')}<label class="unrated"><input type="radio" name="rating" value="0" ${!book.rating?'checked':''}>Sin valorar</label></fieldset><label>Frase favorita (opcional)<textarea name="quote" rows="2" maxlength="300">${esc(book.quote||'')}</textarea></label><label>Resumen o impresión (opcional)<textarea name="review" rows="2" maxlength="500">${esc(book.review||'')}</textarea></label><button>Guardar valoración</button></form></details></div></article>`).join('')||'<p>Aquí aparecerán tus libros terminados.</p>'}</section><section ${panel('stats')}>${readingStatistics(active,wishes,finished)}</section></section>`;
 }
 document.addEventListener('submit',async event=>{
  const form=event.target;
- if(!['new-book','wish-book'].includes(form.id)&&!['progressBook','deadlineBook','startBook','reviewBook'].some(key=>form.dataset[key]))return;
+ if(!['new-book','wish-book'].includes(form.id)&&!['progressBook','deadlineBook','startBook','reviewBook','finishForm'].some(key=>form.dataset[key]))return;
  event.preventDefault();
  const data=new FormData(form);
  let cover;
@@ -260,6 +286,7 @@ document.addEventListener('submit',async event=>{
   finally{delete form.dataset.saving}
  }
  const previous=state.books||[],books=structuredClone(previous);
+ if(form.dataset.finishForm){const book=books.find(item=>item.id===form.dataset.finishForm);if(!book)return;if(book.log.at(-1)?.page!==book.pages)book.log.push({day:today,page:book.pages});const rating=data.get('rating');if(rating)book.rating=Number(rating);book.quote=data.get('quote').trim();book.review=data.get('review').trim();if(!validBooks(books)){toast('Revisa la valoración y la nota');return}state.books=books;if(!save()){state.books=previous;return}dialog.close();readingShelf='finished';render();toast('Libro guardado en Leídos');return}
  if(form.id==='wish-book'){
   const title=data.get('title').trim();
   if(!title){toast('Escribe el título del libro');return}
@@ -267,21 +294,21 @@ document.addEventListener('submit',async event=>{
  }else if(form.id==='new-book'){
   const title=data.get('title').trim(),pages=Number(data.get('pages'));
   if(!title){toast('Escribe el título del libro');return}
-  books.push({id:uid(),title,author:data.get('author').trim(),pages,start:today,deadline:data.has('noDeadline')?null:data.get('deadline'),log:data.has('finished')?[{day:today,page:pages}]:[]});
+  const readDays=data.getAll('readDays').map(Number);if(!readDays.length){toast('Elige al menos un día de lectura');return}books.push({id:uid(),title,author:data.get('author').trim(),type:data.get('type')||'free',readDays,pages,start:today,deadline:data.has('noDeadline')?null:data.get('deadline'),log:data.has('finished')?[{day:today,page:pages}]:[]});
  }else{
   const book=books.find(item=>item.id===(form.dataset.progressBook||form.dataset.deadlineBook||form.dataset.startBook||form.dataset.reviewBook));
   if(!book)return;
   if(form.dataset.startBook){
    if(!book.wish)return;
    delete book.wish;
-   Object.assign(book,{pages:Number(data.get('pages')),start:today,deadline:data.has('noDeadline')?null:data.get('deadline')});
+   const readDays=data.getAll('readDays').map(Number);if(!readDays.length){toast('Elige al menos un día de lectura');return}Object.assign(book,{pages:Number(data.get('pages')),type:data.get('type')||'free',readDays,start:today,deadline:data.has('noDeadline')?null:data.get('deadline')});
   }else if(form.dataset.reviewBook){
    book.rating=Number(data.get('rating'));
    book.review=data.get('review').trim();
   }else if(form.dataset.progressBook)book.log.push({day:today,page:Number(data.get('page'))});
-  else book.deadline=data.has('noDeadline')?null:data.get('deadline');
+  else {const readDays=data.getAll('readDays').map(Number);if(!readDays.length){toast('Elige al menos un día de lectura');return}book.deadline=data.has('noDeadline')?null:data.get('deadline');book.readDays=readDays}
  }
- if(cover)books.at(-1).cover=cover;
+ if(cover)books.at(-1).cover=cover;else if(form.dataset.remoteCover)books.at(-1).cover=form.dataset.remoteCover;
  if(!validBooks(books)){toast('Revisa las páginas y las fechas');return}
  state.books=books;
  if(!save()){state.books=previous;return}
