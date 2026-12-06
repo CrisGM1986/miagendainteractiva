@@ -92,7 +92,7 @@ No reemplazar esta lógica por un orden global exclusivamente por entrega ni por
 
 - Objetivo: fotografiar la agenda escolar y convertir las anotaciones manuscritas en tareas, interpretando asignatura, página y ejercicios. Ejemplos iniciales del usuario: `M` para Matemáticas y `L` para Lengua.
 - El primer encargo aplazó el OCR real. Después el usuario pidió continuar con **Reconocimiento inteligente**: cámara, OCR manuscrito, diccionario de abreviaturas, correcciones y dictado, disponible en **iPhone y Android**. Por tanto, sigue siendo un requisito solicitado, no una función descartada ni una integración demostrada.
-- Acceso destacado «Escanear agenda» junto a «Añadir deberes», sin depender de una pestaña completa de reconocimiento. Configuración de códigos integrada con las materias.
+- El alta manual, por foto o por dictado se abre desde el botón + del día en la agenda. Configuración de códigos integrada con las materias.
 - El usuario reportó que el dictado no pedía permiso ni transcribía. Debe funcionar o explicar de manera clara la falta de soporte, el permiso denegado o el error, conservando una alternativa de entrada manual.
 - La consulta sobre Gemini/visión multimodal y su coste fue una exploración, **no una elección de proveedor ni autorización de gasto o de envío de fotos**. No conservar como hecho la afirmación de que es prácticamente gratuito.
 - Tener códigos configurados no garantiza reconocer correctamente la letra. Una foto de apoyo, una transcripción manual o el dictado no son OCR de imagen. Reconocer trazos dibujados en pantalla tampoco equivale a reconocer una fotografía manuscrita.
